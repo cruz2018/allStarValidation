@@ -1,0 +1,106 @@
+#!/usr/bin/env sh
+. "$(dirname -- "$0")/_/husky.sh"
+
+# Check for sensitive data
+echo "🔍 Checking for sensitive data..."
+# Sensitive data patterns to detect
+SENSITIVE_PATTERNS="(password|passwd|pass|pwd|secret|token|key|api_key|private_key|auth_token|auth|bearer|basic_auth|credentials|client_secret|access_token|refresh_token|jwt|cookie|session)"
+
+# Search in staged files EXCLUDING configuration files
+SENSITIVE_FILES=$(git diff --cached --name-only | grep -v -E '^\.husky/|^eslint\.config\.|^\.env\.example$' | xargs grep -l -i -E "$SENSITIVE_PATTERNS" 2>/dev/null || true)
+
+if [ -n "$SENSITIVE_FILES" ]; then
+    echo "❌ ALERT: Possible sensitive data detected in:"
+    echo ""
+    echo "$SENSITIVE_FILES" | while read -r file; do
+        echo "📄 File: $file"
+        echo "   Problematic lines:"
+        git diff --cached "$file" | grep -n -i -E "$SENSITIVE_PATTERNS" | head -5 | while read -r line; do
+            echo "   └─ $line"
+        done
+        echo ""
+    done
+    echo "💡 Sensitive data found:"
+    git diff --cached --name-only | grep -v -E '^\.husky/|^eslint\.config\.|^\.env\.example$' | xargs git diff --cached | grep -i -o -E "$SENSITIVE_PATTERNS" | sort | uniq | while read -r pattern; do
+        echo "   ⚠️  $pattern"
+    done
+    echo "🚫 Commit blocked for security"
+    exit 1
+fi
+echo "✅ No sensitive data detected"
+
+# Check that .env files are in .gitignore
+echo "🔍 Checking files in .gitignore..."
+if [ -f ".env" ] && ! grep -q "^\.env$" .gitignore; then
+    echo "❌ .env is not in .gitignore"
+    exit 1
+fi
+echo "✅ Sensitive files are protected"
+
+# Check commented code (lines and blocks)
+echo "🔍 Checking for unnecessary commented code..."
+
+# Detect line comments with code
+LINE_COMMENTS=$(git diff --cached --name-only | grep -E '\.(ts|js|tsx|jsx)$' | xargs grep -n '^\s*//\s*(const|let|var|function|class|import|export|if|for|while|switch|return)' 2>/dev/null || true)
+
+# Detect block comments with code
+BLOCK_COMMENTS=$(git diff --cached --name-only | grep -E '\.(ts|js|tsx|jsx)$' | xargs grep -Pzo '(?s)/\*.*?(const|let|var|function|class|import|export|if|for|while|switch|return).*?\*/' 2>/dev/null | grep -v "^\s*\*" || true)
+
+# Detect large commented blocks (more than 3 lines of code)
+LARGE_BLOCKS=$(git diff --cached --name-only | grep -E '\.(ts|js|tsx|jsx)$' | xargs awk '
+/\/\*/ { in_block=1; block_lines=0; start_line=NR }
+in_block && /(const|let|var|function|class|import|export|if|for|while|switch)/ { block_lines++ }
+/\*\// && in_block { 
+    if (block_lines >= 3) print FILENAME":"start_line"-"NR": Code block detected ("block_lines" lines)"
+    in_block=0 
+}' 2>/dev/null || true)
+
+if [ -n "$LINE_COMMENTS" ] || [ -n "$BLOCK_COMMENTS" ] || [ -n "$LARGE_BLOCKS" ]; then
+    echo "⚠️ Commented code detected:"
+    echo ""
+
+    if [ -n "$LINE_COMMENTS" ]; then
+        echo "📝 Line comments:"
+        echo "$LINE_COMMENTS" | head -3
+        echo ""
+    fi
+
+    if [ -n "$LARGE_BLOCKS" ]; then
+        echo "📦 Large commented blocks:"
+        echo "$LARGE_BLOCKS" | head -3
+        echo ""
+    fi
+
+    echo "💡 Recommendations:"
+    echo "   ✅ Remove unnecessary commented code"
+    echo "   ✅ Use explanatory comments instead"
+    echo "   ✅ If it is temporary, use `// TODO: or // FIXME:` instead"
+    echo "   ✅ For example code, move to documentation"
+    echo ""
+
+    read -p "Continue with commit? (y/N): " -n 1 -r
+    echo
+    if [[ ! $REPLY =~ ^[Yy]$ ]]; then
+        echo "🚫 Commit cancelled"
+        exit 1
+    fi
+fi
+echo "✅ No problematic commented code"
+
+# Run lint-staged (ESLint + Prettier on modified and staged files for commit)
+echo "🔍 Checking modified files..."
+if npx lint-staged; then
+    echo "✅ Files formatted and linting completed successfully"
+else
+    echo "❌ Error in lint-staged"
+    exit 1
+fi
+
+# Check TypeScript types
+echo "🔍 Checking TypeScript types..."
+if npx tsc --noEmit; then
+    echo "✅ TypeScript types verified successfully"
+else
+    echo "❌ Error in TypeScript type checking"
+    exit 1
+fi

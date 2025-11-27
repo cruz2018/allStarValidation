@@ -1,0 +1,33 @@
+{
+  "header": {
+    "title": "Test Results",
+    "imageUrl": "https://lh6.googleusercontent.com/proxy/--9uszs-vJidRuh0cA6SRLdqvRAuJIdsaq1JinvZunhCYIKykkLBxXAUlBomxD2kj55VE2L3OPtrlxaTd68M_mPcdKav1qH25KQChn9J=s64-cc",
+    "imageType": "CIRCLE"
+  },
+  "sections": [
+    {
+      "widgets": [
+        {
+          "textParagraph": {
+            "text": "<font color='#00FF00'><u>PASSED:</u> {{totalPassed}}</font>\n{{passedSections}}"
+          }
+        },
+        {
+          "textParagraph": {
+            "text": "<font color='#FF0000'><u>FAILED:</u> {{totalFailed}}</font>\n{{failedSections}}"
+          }
+        },
+        {
+          "textParagraph": {
+            "text": "<font color='#FFA500'><u>TIMED OUT:</u> {{totalTimedOut}}</font>\n{{timedOutSections}}"
+          }
+        },
+        {
+          "textParagraph": {
+            "text": "<font color='#808080'><u>INTERRUPTED:</u> {{totalInterrupted}}</font>\n{{interruptedSections}}"
+          }
+        }
+      ]
+    }
+  ]
+}

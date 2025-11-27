@@ -1,0 +1,40 @@
+#!/usr/bin/env sh
+. "$(dirname -- "$0")/_/husky.sh"
+
+# Check synchronization with develop branch
+echo "🔍 Checking synchronization with develop branch..."
+git fetch origin > /dev/null 2>&1
+BEHIND=$(git rev-list --count HEAD..origin/develop 2>/dev/null || echo "0")
+if [ "$BEHIND" -gt 0 ]; then
+    echo "⚠️ Your branch is $BEHIND commits behind develop."
+    echo "💡 It is recommended to synchronize and resolve possible conflicts before pushing."
+    echo "💻 Run: git pull origin develop"
+    read -p "Continue anyway? (y/N): " -n 1 -r
+    if [[ ! $REPLY =~ ^[Yy]$ ]]; then
+        exit 1
+    fi
+fi
+echo "✅ Branch synchronized"
+
+# Playwright tests verification hook
+echo "🔍 Checking Playwright tests..."
+
+# Check if test files exist
+TEST_FILES=$(find tests -name "*.spec.ts" -o -name "*.spec.js" 2>/dev/null | wc -l)
+
+if [ $TEST_FILES -gt 0 ]; then
+    echo "✅ Found $TEST_FILES Playwright tests"
+
+    # Execute Playwright tests
+    echo "🎭 Running Playwright tests..."
+    if npx playwright test --reporter=line; then
+        echo "✅ Playwright tests executed successfully"
+        TESTS_STATUS="passed"
+    else
+        echo "❌ Playwright tests failed - Push blocked"
+        exit 1
+    fi
+else
+    echo "⚠️  Warning! No Playwright tests founded"
+    TESTS_STATUS="no-tests"
+fi

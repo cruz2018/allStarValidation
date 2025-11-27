@@ -1,0 +1,49 @@
+{
+    "name": "lmes-pdp-offerdism-qaback-ui",
+    "version": "1.0.0",
+    "main": "index.js",
+    "scripts": {
+        "format": "prettier --write .",
+        "lint": "eslint",
+        "prepare": "husky",
+        "report": "allure generate --clean",
+        "test": "playwright test --grep \"@api | @ui\" --grep-invert \"@ignored\""
+    },
+    "keywords": [],
+    "license": "ISC",
+    "devDependencies": {
+        "@eslint/js": "9.15.0",
+        "@types/node": "^22.12.0",
+        "@typescript-eslint/eslint-plugin": "8.17.0",
+        "@typescript-eslint/parser": "8.17.0",
+        "allure-commandline": "^2.34.1",
+        "allure-playwright": "^3.3.0",
+        "eslint": "9.15.0",
+        "eslint-config-prettier": "^10.1.8",
+        "eslint-plugin-prettier": "^5.5.1",
+        "eslint-plugin-unused-imports": "^4.1.4",
+        "globals": "^16.3.0",
+        "husky": "^9.1.7",
+        "lint-staged": "^15.4.3",
+        "prettier": "^3.6.2",
+        "typescript": "^5.8.3",
+        "typescript-eslint": "8.17.0"
+    },
+    "dependencies": {
+        "@playwright/test": "^1.54.1",
+        "axios": "^1.11.0",
+        "date-fns": "^4.1.0",
+        "dotenv": "^17.0.1",
+        "json5": "^2.2.3",
+        "node-fetch": "^3.3.2"
+    },
+    "lint-staged": {
+        "*.{js,jsx,ts,tsx}": [
+            "eslint --fix",
+            "prettier --write"
+        ],
+        "*.{json,css,scss,md,yaml,yml}": [
+            "prettier --write"
+        ]
+    }
+}
