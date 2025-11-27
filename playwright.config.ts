@@ -21,6 +21,10 @@ function addReporters() {
         reporters.push(['./src/reporters/GoogleChatReporter.ts']);
     }
 
+    if (process.env.REPORTER_JIRA === 'TRUE') {
+        reporters.push(['./src/reporters/JiraReporter.ts']);
+    }
+
     if (process.env.REPORTER_ALLURE === 'TRUE') {
         reporters.push([
             'allure-playwright',
