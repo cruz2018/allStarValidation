@@ -10,7 +10,7 @@ on:
 
 jobs:
   docker-ci:
-    uses: adeo/lmes-cicd-github-actions-workflows/.github/workflows/docker-build.yml@v2
+    uses: adeo/lmes-cicd-github-actions-workflows/.github/workflows/docker-build.yml@v3
     with:
-      product-global-name: 'eslm/pdp/elmo'
-      service: 'lmes-pdp-elmo-allstar-ms'
+      product-global-name: 'eslm/pdp/offerdism'
+      service: 'lmes-pdp-offerdism-qaback-ui'
