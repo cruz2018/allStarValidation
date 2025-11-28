@@ -1,4 +1,4 @@
-import axios, { AxiosRequestConfig } from 'axios';
+import axios from 'axios';
 import { Socket } from 'net';
 
 type AuthOptions = { type: 'basic'; username: string; password: string } | { type: 'bearer'; token: string } | { type: 'none' };
@@ -44,7 +44,7 @@ export class ApiService {
      * Gets the request configuration.
      * @returns The Axios request configuration.
      */
-    private getRequestConfig(): AxiosRequestConfig {
+    private getRequestConfig(): any {
         return {
             headers: this.headers,
             timeout: this.timeout,

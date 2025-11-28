@@ -53,3 +53,14 @@ build/
 .vscode/
 
 .DS_Store
+
+# Project documentation and output files to ignore
+CHANGELOG.md
+IMMEDIATE-ACTION-PLAN.md
+QUICK-REFERENCE.md
+RAUL-GUIA-RAPIDA-ES.md
+RAUL-QUICK-START.md
+README.md
+TEAM-CREDENTIALS-SETUP.md
+VISUAL-SUMMARY.md
+same-product-comparison-report.txt
