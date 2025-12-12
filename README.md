@@ -1,4 +1,4 @@
-# LMES-PDP-ELMO-ALLSTAR-MS
+# LMES-PDP-OFFERDISM-QABACK-UI
 
 > [!CAUTION]
 > Don't forget to configure your ".env" file with the corresponding parameters or the project will fail to run.
@@ -9,7 +9,7 @@ Repository to start your own project and automation testing with Playwright.
 
 ### Summary
 
-- [LMES-PDP-ELMO-ALLSTAR-MS](#LMES-PDP-ELMO-ALLSTAR-MS)
+- [LMES-PDP-OFFERDISM-QABACK-UI](#LMES-PDP-OFFERDISM-QABACK-UI)
 - [ Description](#-description)
     - [Summary](#summary)
 - [Getting started](#getting-started)

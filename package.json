@@ -1,5 +1,5 @@
 {
-    "name": "lmes-pdp-elmo-allstar-ms",
+    "name": "lmes-pdp-offerdism-qaback-ui",
     "version": "1.0.0",
     "main": "index.js",
     "scripts": {
@@ -7,23 +7,7 @@
         "lint": "eslint",
         "prepare": "husky",
         "report": "allure generate --clean",
-        "test": "playwright test --grep-invert \"@ignored\"",
-        "test:allstar": "playwright test tests/allstar-integration/",
-        "test:allstar:connectivity": "playwright test --grep \"@connectivity\"",
-        "test:allstar:comparison": "playwright test --grep \"@comparison\"",
-        "test:allstar:all": "playwright test tests/allstar-integration/ --grep-invert \"@ignored\"",
-        "test:allstar:dev": "playwright test tests/allstar-integration/allstar-dev-only.spec.ts",
-        "test:hanshow": "playwright test tests/hanshow-integration/",
-        "test:hanshow:connectivity": "playwright test --grep \"@hanshow-connectivity\"",
-        "test:hanshow:comparison": "playwright test --grep \"@hanshow-comparison\"",
-        "test:hanshow:dev": "playwright test tests/hanshow-integration/hanshow-dev-only.spec.ts",
-        "test:hanshow:all": "playwright test tests/hanshow-integration/ --grep-invert \"@ignored\"",
-        "test:integration:all": "playwright test tests/allstar-integration/ tests/hanshow-integration/ --grep-invert \"@ignored\"",
-        "test:jira:hanshow": "cross-env REPORTER_JIRA=TRUE playwright test tests/hanshow-integration/",
-        "test:jira:allstar": "cross-env REPORTER_JIRA=TRUE playwright test tests/allstar-integration/",
-        "test:jira:all": "cross-env REPORTER_JIRA=TRUE playwright test tests/allstar-integration/ tests/hanshow-integration/",
-        "test:jira:api": "cross-env REPORTER_JIRA=TRUE playwright test tests/jira-integration/jira-api.spec.ts",
-        "test:jira:auto": "cross-env REPORTER_JIRA=TRUE playwright test tests/jira-integration/jira-validation.spec.ts"
+        "test": "playwright test --grep \"@api | @ui\" --grep-invert \"@ignored\""
     },
     "keywords": [],
     "license": "ISC",
@@ -34,7 +18,6 @@
         "@typescript-eslint/parser": "8.17.0",
         "allure-commandline": "^2.34.1",
         "allure-playwright": "^3.3.0",
-        "cross-env": "^10.1.0",
         "eslint": "9.15.0",
         "eslint-config-prettier": "^10.1.8",
         "eslint-plugin-prettier": "^5.5.1",
@@ -48,15 +31,11 @@
     },
     "dependencies": {
         "@playwright/test": "^1.54.1",
-        "@types/axios": "^0.9.36",
-        "@types/nodemailer": "^7.0.3",
-        "axios": "^1.13.2",
+        "axios": "^1.11.0",
         "date-fns": "^4.1.0",
         "dotenv": "^17.0.1",
         "json5": "^2.2.3",
-        "mongodb": "^6.20.0",
-        "node-fetch": "^3.3.2",
-        "nodemailer": "^7.0.10"
+        "node-fetch": "^3.3.2"
     },
     "lint-staged": {
         "*.{js,jsx,ts,tsx}": [
