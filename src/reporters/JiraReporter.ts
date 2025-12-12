@@ -73,6 +73,38 @@ export default class JiraReporter implements Reporter {
     };
   }
 
+  /**
+   * Read the executive summary from test results
+   */
+  private async readExecutiveSummary(): Promise<string | null> {
+    try {
+      const fs = require('fs').promises;
+      const path = require('path');
+      const glob = require('glob');
+      
+      // Find the most recent executive summary file
+      const summaryPattern = 'test-results/executive-summary-*.txt';
+      const files = glob.sync(summaryPattern);
+      
+      if (files.length === 0) {
+        console.log('ℹ️ No executive summary found, will use default format');
+        return null;
+      }
+      
+      // Sort by timestamp (newest first)
+      files.sort().reverse();
+      const latestSummary = files[0];
+      
+      console.log(`📄 Reading executive summary from: ${latestSummary}`);
+      const content = await fs.readFile(latestSummary, 'utf8');
+      
+      return content;
+    } catch (error) {
+      console.warn('⚠️ Could not read executive summary:', error);
+      return null;
+    }
+  }
+
   onBegin() {
     this.startTime = Date.now();
     console.log('🚀 Starting test execution for JIRA ticket ITELMO-575');
@@ -133,7 +165,19 @@ export default class JiraReporter implements Reporter {
     const passRate = ((summary.passed / summary.total) * 100).toFixed(1);
     const statusEmoji = summary.failed === 0 ? '✅' : summary.failed <= 2 ? '⚠️' : '❌';
     
-    const jiraComment = `
+    // Try to read executive summary from test results
+    const executiveSummary = await this.readExecutiveSummary();
+    
+    const jiraComment = executiveSummary ? `
+${executiveSummary}
+
+---
+## ${statusEmoji} Additional Test Execution Metadata
+
+**Ticket:** [ITELMO-575](https://leroymerlines.atlassian.net/browse/ITELMO-575)
+**Branch:** \`feature/ITELMO-535-hanshow-integration-framework\`
+**Execution Date:** ${new Date(execution.summary.executionDate).toLocaleString()}
+` : `
 ## ${statusEmoji} Hanshow Integration Framework - Test Execution Results
 
 **Ticket:** [ITELMO-575](https://leroymerlines.atlassian.net/browse/ITELMO-575)

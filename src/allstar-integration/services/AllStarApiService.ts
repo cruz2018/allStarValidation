@@ -324,6 +324,37 @@ export class AllStarApiService {
             pageSize: '1000'
           });
 
+          // Progressive delay strategy to prevent rate limiting
+          // Small delay every 50 pages, longer delay every 100 pages
+          if (pageCount % 50 === 0 && pageCount > 0) {
+            const delayTime = (pageCount % 100 === 0) ? 10000 : 2000;
+            console.log(`⏸️ [${this.environment}] Pausing for ${delayTime/1000} seconds to prevent rate limiting (page ${pageCount})...`);
+            await new Promise(resolve => setTimeout(resolve, delayTime));
+          }
+
+          // Refresh token every 200 pages (~45 min) to prevent expiration during long sessions
+          if (pageCount % 200 === 0 && pageCount > 0) {
+            console.log(`🔄 [${this.environment}] Refreshing authentication token at page ${pageCount}...`);
+            
+            // Close current write stream temporarily
+            const currentPosition = totalProducts;
+            
+            // Re-authenticate
+            this.authToken = null;
+            this.tokenExpiry = null;
+            await this.authenticate();
+            
+            // Recreate API context with new token
+            if (this.apiContext) {
+              await this.apiContext.dispose();
+              this.apiContext = null;
+            }
+            this.isInitialized = false;
+            await this.initialize();
+            
+            console.log(`✅ [${this.environment}] Token refreshed, continuing from page ${pageCount + 1}...`);
+          }
+
           const response = await this.makeRequest('GET', `${url}?${queryParams.toString()}`, undefined, options);
           const apiResponse = await response.json();
 
@@ -335,15 +366,20 @@ export class AllStarApiService {
               break;
             }
 
-            // Write products to file (streaming)
+            // Write products to file (streaming with buffer)
+            // Use buffer to reduce I/O operations and improve performance
+            const productsToWrite: string[] = [];
             for (const product of products) {
               if (!isFirstProduct) {
-                writeStream.write(',\n');
+                productsToWrite.push(',\n');
               }
-              writeStream.write(JSON.stringify(product));
+              productsToWrite.push(JSON.stringify(product));
               isFirstProduct = false;
               totalProducts++;
             }
+            
+            // Write buffer to stream in one operation (better memory management)
+            writeStream.write(productsToWrite.join(''));
 
             const totalPages = apiResponse.data.pageTotal;
             const currentPageNum = apiResponse.data.pageNum;
@@ -616,7 +652,7 @@ export class AllStarApiService {
     data?: any,
     options: ApiRequestOptions = {}
   ) {
-    const { retries = 3, timeout = 30000, headers = {}, params = {} } = options;
+    const { retries = 3, timeout = 120000, headers = {}, params = {} } = options;
     
     // Ensure initialized ONCE before retry loop to avoid recursive initialization
     await this.ensureInitialized();
@@ -668,14 +704,74 @@ export class AllStarApiService {
         if (response.ok()) {
           return response;
         } else {
+          // Handle HTTP 403 specifically - likely token expiration or rate limiting
+          if (response.status() === 403) {
+            console.warn(`🚫 [${this.environment}] HTTP 403 Forbidden - Token may be expired or rate limited`);
+            
+            // If this is not the last attempt, try to re-authenticate
+            if (attempt < retries) {
+              console.log(`🔄 [${this.environment}] Re-authenticating and resetting connection...`);
+              
+              // Clear current token and context
+              this.authToken = null;
+              this.tokenExpiry = null;
+              
+              if (this.apiContext) {
+                try {
+                  await this.apiContext.dispose();
+                } catch (e) {
+                  console.log(`⚠️ [${this.environment}] Error disposing context: ${e}`);
+                }
+                this.apiContext = null;
+              }
+              this.isInitialized = false;
+              
+              // Re-authenticate with fresh credentials
+              await this.authenticate();
+              await this.initialize();
+              
+              // Add progressive delay based on attempt number for rate limiting
+              const delay = Math.min(15000 * attempt, 60000); // 15s, 30s, 45s, max 60s
+              console.log(`⏳ [${this.environment}] Waiting ${delay/1000}s for rate limit cooldown (attempt ${attempt})...`);
+              await new Promise(resolve => setTimeout(resolve, delay));
+              
+              console.log(`✅ [${this.environment}] Ready to retry after re-authentication`);
+              // Continue to retry
+              continue;
+            }
+          }
           throw new Error(`HTTP ${response.status()}: ${response.statusText()}`);
         }
       } catch (error) {
         lastError = error as Error;
-        console.warn(`⚠️ [${this.environment}] Attempt ${attempt} failed:`, error);
+        const errorMessage = error instanceof Error ? error.message : String(error);
+        console.warn(`⚠️ [${this.environment}] Attempt ${attempt} failed:`, errorMessage);
+        
+        // Handle ECONNRESET errors (connection reset by server)
+        if (errorMessage.includes('ECONNRESET') || errorMessage.includes('read ECONNRESET')) {
+          console.log(`🔌 [${this.environment}] Connection reset detected - server closed connection`);
+          
+          if (attempt < retries) {
+            // Recreate API context for clean connection
+            if (this.apiContext) {
+              try {
+                await this.apiContext.dispose();
+              } catch (e) {
+                // Ignore disposal errors
+              }
+              this.apiContext = null;
+            }
+            this.isInitialized = false;
+            await this.initialize();
+            
+            const delay = Math.min(3000 * attempt, 15000); // 3s, 6s, 9s, max 15s
+            console.log(`⏳ [${this.environment}] Waiting ${delay/1000}s before retry...`);
+            await new Promise(resolve => setTimeout(resolve, delay));
+            continue;
+          }
+        }
         
         // If context was disposed, try to recreate it for next attempt
-        const errorMessage = error instanceof Error ? error.message : String(error);
         if (errorMessage.includes('Request context disposed') || errorMessage.includes('context disposed')) {
           console.log(`🔄 [${this.environment}] Context disposal detected, will recreate on next attempt`);
           this.apiContext = null;

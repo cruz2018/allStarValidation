@@ -339,8 +339,8 @@ test.describe('AllStar PROD Integrations (ELMO / Catalog / Hanshow Flow)', () =>
   });
 
   test('TC05 - Compare PROD vs LAB Product Data', { tag: ['@comparison', '@products'] }, async () => {
-    // Set test timeout to 2 hours for ALL products analysis
-    test.setTimeout(7200000); // 2 hours (120 minutes)
+    // Set test timeout to 3 hours for ALL products analysis
+    test.setTimeout(10800000); // 3 hours (180 minutes)
     
     const testStartTime = Date.now(); // Track test execution time
     
@@ -428,39 +428,94 @@ test.describe('AllStar PROD Integrations (ELMO / Catalog / Hanshow Flow)', () =>
         
         // STEP 3: Load data from files for comparison (memory-efficient chunks if needed)
         console.log('\n📡 STEP 3: Loading products from files for comparison...');
-        let prodApiData: any[] = [];
-        let labApiData: any[] = [];
+        
+        // Memory-efficient approach: Build SKU indexes without loading full products
+        console.log('🔧 Using memory-efficient streaming approach...');
+        
+        // Function to parse large JSON files using readline (true streaming)
+        const parseLargeJsonArray = async (filePath: string): Promise<Map<string, any>> => {
+          const productMap = new Map<string, any>();
+          const readline = require('readline');
+          const fileStream = fs.createReadStream(filePath, { encoding: 'utf8' });
+          
+          const rl = readline.createInterface({
+            input: fileStream,
+            crlfDelay: Infinity
+          });
+          
+          let lineBuffer = '';
+          let productCount = 0;
+          let lastReportedCount = 0;
+          
+          for await (const line of rl) {
+            lineBuffer += line.trim();
+            
+            // Skip array opening/closing brackets
+            if (lineBuffer === '[' || lineBuffer === ']') {
+              lineBuffer = '';
+              continue;
+            }
+            
+            // Remove trailing comma if present
+            if (lineBuffer.endsWith(',')) {
+              lineBuffer = lineBuffer.slice(0, -1);
+            }
+            
+            // Try to parse as complete JSON object
+            if (lineBuffer.startsWith('{') && lineBuffer.endsWith('}')) {
+              try {
+                const product = JSON.parse(lineBuffer);
+                const sku = product.attribute?.sku;
+                if (sku) {
+                  productMap.set(sku, product);
+                  productCount++;
+                  
+                  // Report progress every 50k products
+                  if (productCount - lastReportedCount >= 50000) {
+                    console.log(`   Processed ${productCount} products...`);
+                    lastReportedCount = productCount;
+                  }
+                }
+                lineBuffer = '';
+              } catch (e) {
+                // Not a complete object yet, continue buffering
+              }
+            }
+          }
+          
+          console.log(`   Processed ${productCount} products...`);
+          return productMap;
+        };
+        
+        let prodApiData: Map<string, any> = new Map();
+        let labApiData: Map<string, any> = new Map();
         
         if (prodResult && fs.existsSync(prodResult.filePath)) {
           console.log(`📂 Reading PROD data from ${prodResult.filePath}...`);
-          const prodFileContent = fs.readFileSync(prodResult.filePath, 'utf8');
-          prodApiData = JSON.parse(prodFileContent);
-          console.log(`✅ Loaded ${prodApiData.length} PROD products from file`);
+          prodApiData = await parseLargeJsonArray(prodResult.filePath);
+          console.log(`✅ Loaded ${prodApiData.size} PROD products (memory-optimized)`);
         }
         
         if (labResult && fs.existsSync(labResult.filePath)) {
           console.log(`📂 Reading LAB data from ${labResult.filePath}...`);
-          const labFileContent = fs.readFileSync(labResult.filePath, 'utf8');
-          labApiData = JSON.parse(labFileContent);
-          console.log(`✅ Loaded ${labApiData.length} LAB products from file`);
+          labApiData = await parseLargeJsonArray(labResult.filePath);
+          console.log(`✅ Loaded ${labApiData.size} LAB products (memory-optimized)`);
         }
         
         // Extract SKUs from PROD
         console.log('\n📡 STEP 4: Extracting SKUs from PROD products...');
-        const prodSkus = prodApiData
-          .map(p => p.attribute?.sku)
-          .filter(sku => sku !== null && sku !== undefined);
+        const prodSkus = Array.from(prodApiData.keys());
         
         console.log(`✅ Extracted ${prodSkus.length} SKUs from PROD products`);
         console.log(`📋 Sample SKUs: ${prodSkus.slice(0, 10).join(', ')}...`);
         
         // Check LAB coverage
         console.log('\n📡 STEP 5: Analyzing LAB coverage...');
-        const labSkusSet = new Set(labApiData.map(p => p.attribute?.sku).filter(sku => sku));
+        const labSkusSet = new Set(labApiData.keys());
         const prodSkusSet = new Set(prodSkus);
         const commonSkusCount = Array.from(prodSkusSet).filter(sku => labSkusSet.has(sku)).length;
         
-        console.log(`✅ LAB API: Retrieved ${labApiData.length} products from store ${TARGET_STORE}`);
+        console.log(`✅ LAB API: Retrieved ${labApiData.size} products from store ${TARGET_STORE}`);
         console.log(`🔗 Found ${commonSkusCount} products in LAB that match PROD SKUs`);
         console.log(`💡 This ensures we compare the SAME products between environments`);
         
@@ -479,16 +534,16 @@ test.describe('AllStar PROD Integrations (ELMO / Catalog / Hanshow Flow)', () =>
         } else if (labError && !prodError) {
           console.log('� DISCREPANCY: LAB API failing, PROD API working');
           console.log(`   LAB Error: ${labError}`);
-          console.log(`   PROD Success: ${prodApiData.length} products retrieved`);
+          console.log(`   PROD Success: ${prodApiData.size} products retrieved`);
         } else if (!labError && prodError) {
           console.log('� DISCREPANCY: PROD API failing, LAB API working');
-          console.log(`   LAB Success: ${labApiData.length} products retrieved`);
+          console.log(`   LAB Success: ${labApiData.size} products retrieved`);
           console.log(`   PROD Error: ${prodError}`);
         } else {
           // Both APIs worked - compare data using Samuel's strategy
           console.log('✅ Both APIs responded successfully');
-          console.log(`   PROD Products (baseline): ${prodApiData.length}`);
-          console.log(`   LAB Products: ${labApiData.length}`);
+          console.log(`   PROD Products (baseline): ${prodApiData.size}`);
+          console.log(`   LAB Products: ${labApiData.size}`);
           
           // SAMUEL'S STRATEGY: Use PROD SKUs as the source of truth
           console.log('\n🎯 SAMUEL\'S COMPARISON STRATEGY:');
@@ -496,8 +551,8 @@ test.describe('AllStar PROD Integrations (ELMO / Catalog / Hanshow Flow)', () =>
           console.log('   2. LAB must have those same products for valid comparison');
           console.log('   3. Only compare products that exist in BOTH environments');
           
-          const labSkus = new Set(labApiData.map((p: any) => p.attribute?.sku).filter(sku => sku));
-          const prodSkus = new Set(prodApiData.map((p: any) => p.attribute?.sku).filter(sku => sku));
+          const labSkus = new Set(labApiData.keys());
+          const prodSkus = new Set(prodApiData.keys());
           
           // Find SKUs that exist in BOTH (PROD baseline + LAB has them)
           const commonSkus = Array.from(prodSkus).filter(sku => labSkus.has(sku));
@@ -1384,7 +1439,7 @@ test.describe('AllStar PROD Integrations (ELMO / Catalog / Hanshow Flow)', () =>
             console.log(`   🏪 Target Store Code: ${TARGET_STORE}`);
             console.log(`   🔧 Configuration Source: ${process.env.ALLSTAR_TARGET_STORE ? 'Environment Variable (ALLSTAR_TARGET_STORE)' : 'Default Configuration'}`);
             console.log(`   🔗 Products Analyzed: ${commonStoreSkuKeys.length} common SKUs across environments`);
-            console.log(`   📊 Data Sample Size: ${labApiData.length} LAB products vs ${prodApiData.length} PROD products`);
+            console.log(`   📊 Data Sample Size: ${labApiData.size} LAB products vs ${prodApiData.size} PROD products`);
             
             // Validation Results Section
             console.log(`\n📈 VALIDATION RESULTS BREAKDOWN:`);
@@ -1476,8 +1531,8 @@ test.describe('AllStar PROD Integrations (ELMO / Catalog / Hanshow Flow)', () =>
               targetStore: TARGET_STORE,
               configSource: process.env.ALLSTAR_TARGET_STORE ? 'Environment Variable (ALLSTAR_TARGET_STORE)' : 'Default Configuration',
               totalProducts: validationStats.totalProductsCompared,
-              labProducts: labApiData.length,
-              prodProducts: prodApiData.length,
+              labProducts: labApiData.size,
+              prodProducts: prodApiData.size,
               perfectMatches: validationStats.perfectMatches,
               withDiscrepancies: validationStats.withDiscrepancies,
               criticalIssues: validationStats.criticalIssues,
@@ -1635,7 +1690,7 @@ test.describe('AllStar PROD Integrations (ELMO / Catalog / Hanshow Flow)', () =>
             console.log(`   This might indicate different product catalogs or API issues`);
           }
           
-          const countDiff = Math.abs(labApiData.length - prodApiData.length);
+          const countDiff = Math.abs(labApiData.size - prodApiData.size);
           if (countDiff > 0) {
             console.log(`\n🔄 TOTAL PRODUCT COUNT DISCREPANCY: Difference of ${countDiff} products`);
           } else {
