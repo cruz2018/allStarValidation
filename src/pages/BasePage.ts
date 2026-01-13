@@ -1,6 +1,7 @@
 import { Locator, Page } from '@playwright/test';
 
 export abstract class BasePage {
+    
     protected page: Page;
     protected abstract mainTitle: Locator;
     protected abstract textTitle: string;
