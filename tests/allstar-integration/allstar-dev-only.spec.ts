@@ -15,6 +15,7 @@ test.describe('AllStar DEV-Only Integration Tests', () => {
     const labMongoUri = process.env.ALLSTAR_LAB_MONGO_URI;
     const labDatabase = process.env.ALLSTAR_LAB_MONGO_DB;
     
+    
     console.log(`🏷️ DEV-only mode: ${devOnlyMode ? 'Enabled ✅' : 'Disabled ❌'}`);
     console.log(`🔗 LAB MongoDB URI: ${labMongoUri ? 'Set ✅' : 'Missing ❌'}`);
     console.log(`🗄️ LAB Database: ${labDatabase || 'lmes-elmo'}`);
