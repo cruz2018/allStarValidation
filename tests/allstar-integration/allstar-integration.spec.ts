@@ -339,8 +339,8 @@ test.describe('AllStar PROD Integrations (ELMO / Catalog / Hanshow Flow)', () =>
   });
 
   test('TC05 - Compare PROD vs LAB Product Data', { tag: ['@comparison', '@products'] }, async () => {
-    // Set test timeout to 3 hours for ALL products analysis
-    test.setTimeout(10800000); // 3 hours (180 minutes)
+    // Set test timeout to 15 hours for ALL products analysis (661 pages LAB + 359 pages PROD + comparison)
+    test.setTimeout(54000000); // 15 hours (900 minutes)
     
     const testStartTime = Date.now(); // Track test execution time
     
